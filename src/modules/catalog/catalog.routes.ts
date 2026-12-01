@@ -9,6 +9,7 @@ import { asyncHandler } from "../../common/utils/asyncHandler";
 import { getAuthUser } from "../../common/utils/auth";
 import * as catalog from "./catalog.service";
 import {
+  adminProductQuerySchema,
   availabilitySchema,
   createProductSchema,
   paginationSchema,
@@ -120,6 +121,16 @@ catalogRoutes.get(
 );
 
 adminProductRoutes.use(authenticate, authorize(Role.ADMIN));
+
+adminProductRoutes.get(
+  "/",
+  validateQuery(adminProductQuerySchema),
+  asyncHandler(async (req, res) => {
+    const query = validatedQuery<typeof adminProductQuerySchema>(req);
+    const result = await catalog.listAdminProducts(query);
+    paginated(res, result.rows, query.page, query.limit, result.total);
+  }),
+);
 
 adminProductRoutes.post(
   "/",

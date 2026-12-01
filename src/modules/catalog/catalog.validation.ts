@@ -19,6 +19,11 @@ export const productQuerySchema = paginationSchema.extend({
   path: ["maxPrice"],
 });
 
+export const adminProductQuerySchema = paginationSchema.extend({
+  search: z.string().trim().max(100).optional(),
+  available: z.enum(["true", "false"]).optional(),
+});
+
 const productFieldsSchema = z.object({
   name: z.string().trim().min(2).max(150),
   slug: z.string().trim().toLowerCase().regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/),
@@ -39,8 +44,14 @@ export const createProductSchema = productFieldsSchema.extend({
   path: ["originalPricePaise"],
 });
 
-export const updateProductSchema = productFieldsSchema.partial()
-  .refine((value) => value.pricePaise === undefined || value.originalPricePaise === undefined || value.originalPricePaise > value.pricePaise, {
+export const updateProductSchema = productFieldsSchema.partial().extend({
+  imageUrl: z.url().nullable().optional(),
+  originalPricePaise: z.number().int().positive().nullable().optional(),
+})
+  .refine((value) => value.pricePaise === undefined
+    || value.originalPricePaise === undefined
+    || value.originalPricePaise === null
+    || value.originalPricePaise > value.pricePaise, {
     message: "originalPricePaise must be greater than pricePaise",
     path: ["originalPricePaise"],
   });

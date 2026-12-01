@@ -71,6 +71,36 @@ export async function listProducts(query: ProductQuery) {
   return { rows: rows.map(customerProduct), total };
 }
 
+export async function listAdminProducts(query: {
+  page: number;
+  limit: number;
+  search?: string | undefined;
+  available?: "true" | "false" | undefined;
+}) {
+  const where: Prisma.ProductWhereInput = {
+    isDeleted: false,
+    ...(query.search
+      ? { OR: [
+        { name: { contains: query.search, mode: "insensitive" } },
+        { description: { contains: query.search, mode: "insensitive" } },
+        { category: { name: { contains: query.search, mode: "insensitive" } } },
+      ] }
+      : {}),
+    ...(query.available ? { isAvailable: query.available === "true" } : {}),
+  };
+  const [rows, total] = await Promise.all([
+    prisma.product.findMany({
+      where,
+      include: productInclude,
+      orderBy: { name: "asc" },
+      skip: (query.page - 1) * query.limit,
+      take: query.limit,
+    }),
+    prisma.product.count({ where }),
+  ]);
+  return { rows: rows.map(customerProduct), total };
+}
+
 export async function getProduct(idOrSlug: string) {
   let product = await prisma.product.findFirst({
     where: { isDeleted: false, slug: idOrSlug },

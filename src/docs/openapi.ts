@@ -121,7 +121,10 @@ export const openApiDocument = {
     "/products/popular": { get: publicOperation("List popular products") },
     "/products/new-arrivals": { get: publicOperation("List new arrivals") },
     "/products/{id}": { get: publicOperation("Get product details and related products") },
-    "/admin/products": { post: protectedOperation("Create product and inventory", "ADMIN") },
+    "/admin/products": {
+      get: protectedOperation("List products for administration", "ADMIN"),
+      post: protectedOperation("Create product and inventory", "ADMIN"),
+    },
     "/admin/products/{id}": {
       patch: protectedOperation("Update product", "ADMIN"),
       delete: protectedOperation("Deactivate product", "ADMIN"),
