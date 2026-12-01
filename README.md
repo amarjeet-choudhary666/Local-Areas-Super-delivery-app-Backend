@@ -30,6 +30,9 @@ Requirements: Node.js 22+, npm, and Docker Compose.
    npm run db:seed
    ```
 
+   To refresh products and categories without updating demo accounts, run
+   `npm run db:seed -- --catalog-only`.
+
 4. Start the API:
 
    ```powershell
@@ -61,6 +64,12 @@ Five rider profiles and sample catalog data are seeded. Do not use the documente
 - Product and order prices are integer paise (for example ₹199.50 is `19950`).
 - Customer authentication endpoints are `/auth/register`, `/auth/login`, `/auth/refresh`, `/auth/logout`, `/auth/logout-all`, and `/auth/me`.
 - `POST /auth/demo-login` and mock payment confirmation are disabled in production.
+
+## Rider earnings
+
+Riders earn 5% of the item subtotal for each completed delivery, excluding tax
+and delivery fees. Earnings are rounded to the nearest paise and recorded on the
+delivery when it is completed.
 
 ## Mobile device URL
 

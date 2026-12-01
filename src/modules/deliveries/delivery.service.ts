@@ -5,6 +5,7 @@ import { AppError } from "../../common/errors/AppError";
 import { logger } from "../../common/logger";
 import { emitToAdmins, emitToOrder } from "../../sockets/socketServer";
 import { createNotification, publishNotification } from "../notifications/notification.service";
+import { calculateRiderEarningsPaise } from "./riderEarnings";
 
 type DeliveryStatus = Delivery["status"];
 
@@ -60,13 +61,13 @@ export async function riderDashboard(userId: string) {
       orderBy: { assignedAt: "desc" },
     }),
     prisma.delivery.count({ where: { riderProfileId: profile.id, status: "ASSIGNED" } }),
-    prisma.order.aggregate({
+    prisma.delivery.aggregate({
       where: { riderProfileId: profile.id, status: "DELIVERED", deliveredAt: { gte: startOfDay } },
-      _sum: { deliveryFeePaise: true },
+      _sum: { riderEarningsPaise: true },
     }),
   ]);
   return {
-    todayEarningsPaise: earnings._sum.deliveryFeePaise ?? 0,
+    todayEarningsPaise: earnings._sum.riderEarningsPaise ?? 0,
     deliveriesCompletedToday: completedToday,
     pendingAssignments,
     activeDelivery,
@@ -86,8 +87,23 @@ export async function listMyDeliveries(userId: string, page: number, limit: numb
   const [data, total] = await prisma.$transaction([
     prisma.delivery.findMany({
       where,
-      include: {
-        order: { select: { id: true, orderNumber: true, status: true, totalPaise: true, address: true, items: true } },
+      select: {
+        id: true,
+        status: true,
+        assignedAt: true,
+        deliveredAt: true,
+        riderEarningsPaise: true,
+        order: {
+          select: {
+            id: true,
+            orderNumber: true,
+            status: true,
+            totalPaise: true,
+            subtotalPaise: true,
+            address: true,
+            items: true,
+          },
+        },
       },
       orderBy: { assignedAt: "desc" },
       skip: (page - 1) * limit,
@@ -343,10 +359,11 @@ export async function completeDelivery(deliveryId: string, userId: string) {
   const { profile, delivery } = await ownedDelivery(deliveryId, userId);
   if (delivery.status !== "ARRIVED_DROPOFF") throw new AppError(409, "INVALID_DELIVERY_TRANSITION", "Rider must arrive at drop-off before completing delivery");
   const now = new Date();
+  const riderEarningsPaise = calculateRiderEarningsPaise(delivery.order.subtotalPaise);
   const result = await prisma.$transaction(async (tx) => {
     const changed = await tx.delivery.updateMany({
       where: { id: delivery.id, riderProfileId: profile.id, status: "ARRIVED_DROPOFF" },
-      data: { status: "DELIVERED", deliveredAt: now },
+      data: { status: "DELIVERED", deliveredAt: now, riderEarningsPaise },
     });
     if (changed.count !== 1) throw new AppError(409, "DELIVERY_CONFLICT", "Delivery has already been completed");
     await tx.order.update({
@@ -375,7 +392,7 @@ export async function completeDelivery(deliveryId: string, userId: string) {
       where: { id: profile.id },
       data: {
         totalDeliveries: { increment: 1 },
-        totalEarningsPaise: { increment: delivery.order.deliveryFeePaise },
+        totalEarningsPaise: { increment: riderEarningsPaise },
         isAvailable: profile.isOnline,
       },
     });

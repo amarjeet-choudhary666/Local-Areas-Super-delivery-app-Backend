@@ -3,12 +3,15 @@ import bcrypt from "bcryptjs";
 import { prisma } from "../src/config/database";
 import { env } from "../src/config/env";
 
+const imageUrl = (photoId: string) =>
+  `https://images.unsplash.com/${photoId}?auto=format&fit=crop&w=720&q=82`;
+
 const categories = [
-  { name: "Fresh food", slug: "fresh-food", description: "Fresh produce and everyday essentials", displayOrder: 1 },
-  { name: "Dairy", slug: "dairy", description: "Milk, cheese, eggs, and dairy products", displayOrder: 2 },
-  { name: "Bakery", slug: "bakery", description: "Fresh breads and bakery items", displayOrder: 3 },
-  { name: "Household", slug: "household", description: "Home and cleaning essentials", displayOrder: 4 },
-  { name: "Beverages", slug: "beverages", description: "Drinks for every day", displayOrder: 5 },
+  { name: "Fresh food", slug: "fresh-food", description: "Fresh produce and everyday essentials", imageUrl: imageUrl("photo-1576045057995-568f588f82fb"), displayOrder: 1 },
+  { name: "Dairy", slug: "dairy", description: "Milk, cheese, eggs, and dairy products", imageUrl: imageUrl("photo-1563636619-e9143da7973b"), displayOrder: 2 },
+  { name: "Bakery", slug: "bakery", description: "Fresh breads and bakery items", imageUrl: imageUrl("photo-1509440159596-0249088772ff"), displayOrder: 3 },
+  { name: "Household", slug: "household", description: "Home and cleaning essentials", imageUrl: imageUrl("photo-1585421514284-efb74c2b69ba"), displayOrder: 4 },
+  { name: "Beverages", slug: "beverages", description: "Drinks for every day", imageUrl: imageUrl("photo-1559056199-641a0ac8b55e"), displayOrder: 5 },
 ];
 
 const products = [
@@ -46,6 +49,42 @@ const products = [
   ["Basmati Rice", "basmati-rice", "fresh-food", 18500, 21000, "1 kg"],
 ] as const;
 
+type ProductSlug = (typeof products)[number][1];
+const productImages: Record<ProductSlug, string> = {
+  "himalayan-apples": imageUrl("photo-1560806887-1e4cd0b6cbd6"),
+  "green-apples": imageUrl("photo-1568702846914-96b305d2aaeb"),
+  bananas: imageUrl("photo-1571771894821-ce9b6c11b08e"),
+  oranges: imageUrl("photo-1547514701-42782101795e"),
+  potatoes: imageUrl("photo-1518977676601-b53f82aba655"),
+  tomatoes: imageUrl("photo-1546094096-0df4bcaaa337"),
+  "fresh-spinach": imageUrl("photo-1576045057995-568f588f82fb"),
+  carrots: imageUrl("photo-1598170845058-32b9d6a5da37"),
+  "farm-fresh-eggs": imageUrl("photo-1518569656558-1f25e69d93d7"),
+  "whole-milk": imageUrl("photo-1563636619-e9143da7973b"),
+  paneer: imageUrl("photo-1486297678162-eb2a19b0a32d"),
+  butter: imageUrl("photo-1589985270826-4b7bb135bc9d"),
+  "cheddar-cheese": imageUrl("photo-1486297678162-eb2a19b0a32d"),
+  "plain-yogurt": imageUrl("photo-1488477181946-6428a0291777"),
+  "whole-wheat-bread": imageUrl("photo-1509440159596-0249088772ff"),
+  "multigrain-bread": imageUrl("photo-1598373182133-52452f7691ef"),
+  "butter-croissants": imageUrl("photo-1555507036-ab1f4038808a"),
+  "chocolate-muffins": imageUrl("photo-1607958996333-41aef7caefaa"),
+  "burger-buns": imageUrl("photo-1632552544552-3ca612a328ac"),
+  "dishwashing-liquid": imageUrl("photo-1585421514284-efb74c2b69ba"),
+  "laundry-detergent": imageUrl("photo-1583947215259-38e31be8751f"),
+  "multipurpose-cleaner": imageUrl("photo-1585421514284-efb74c2b69ba"),
+  "paper-towels": imageUrl("photo-1583947215259-38e31be8751f"),
+  "garbage-bags": imageUrl("photo-1611830696076-462acd8aa9e9"),
+  "bottled-water": imageUrl("photo-1560023907-5f339617ea30"),
+  "apple-juice": imageUrl("photo-1600271886742-f049cd451bba"),
+  "orange-juice": imageUrl("photo-1547514701-42782101795e"),
+  "green-tea": imageUrl("photo-1556679343-c7306c1976bc"),
+  "ground-coffee": imageUrl("photo-1559056199-641a0ac8b55e"),
+  "lemon-soda": imageUrl("photo-1544145945-f90425340c7e"),
+  "red-lentils": imageUrl("photo-1515543237350-b3eea1ec8082"),
+  "basmati-rice": imageUrl("photo-1586201375761-83865001e31c"),
+};
+
 async function seedCatalog() {
   const categoryBySlug = new Map<string, string>();
   for (const category of categories) {
@@ -60,18 +99,19 @@ async function seedCatalog() {
   for (const [name, slug, categorySlug, pricePaise, originalPricePaise, unit] of products) {
     const categoryId = categoryBySlug.get(categorySlug);
     if (!categoryId) throw new Error(`Missing seeded category '${categorySlug}'`);
+    const productImageUrl = productImages[slug];
     const product = await prisma.product.upsert({
       where: { slug },
       create: {
         name, slug, categoryId, pricePaise, originalPricePaise,
         description: `${name}, selected for Super Delivery customers in Leh.`,
         unit, isAvailable: true, isFeatured: ["himalayan-apples", "farm-fresh-eggs", "whole-wheat-bread"].includes(slug),
-        imageUrl: null,
+        imageUrl: productImageUrl,
       },
       update: {
         name, categoryId, pricePaise, originalPricePaise,
         description: `${name}, selected for Super Delivery customers in Leh.`,
-        unit, isAvailable: true,
+        unit, isAvailable: true, imageUrl: productImageUrl,
       },
     });
     await prisma.inventory.upsert({
@@ -125,9 +165,12 @@ async function seedDemoUsers() {
 }
 
 async function main() {
+  const catalogOnly = process.argv.includes("--catalog-only");
   await seedCatalog();
-  await seedDemoUsers();
-  console.info(`Seeded ${products.length} products and ${categories.length} categories.`);
+  if (!catalogOnly) await seedDemoUsers();
+  console.info(
+    `Seeded ${products.length} products and ${categories.length} categories${catalogOnly ? " (catalog only)" : ""}.`,
+  );
 }
 
 main()

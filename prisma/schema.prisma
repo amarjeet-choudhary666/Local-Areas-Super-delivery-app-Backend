@@ -354,6 +354,7 @@ model Delivery {
   acceptedAt              DateTime?
   pickedUpAt              DateTime?
   deliveredAt             DateTime?
+  riderEarningsPaise      Int           @default(0)
   createdAt               DateTime      @default(now())
   updatedAt               DateTime      @updatedAt
   order                   Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
