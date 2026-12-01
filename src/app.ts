@@ -26,6 +26,8 @@ import { adminDeliveryRoutes, orderTrackingRoutes, riderDeliveryRoutes, riderRou
 const app = express();
 const apiPrefix = env.API_PREFIX.replace(/\/+$/, "");
 
+app.set("trust proxy", 1);
+
 function isLocalDevelopmentOrigin(origin: string) {
   try {
     const url = new URL(origin);

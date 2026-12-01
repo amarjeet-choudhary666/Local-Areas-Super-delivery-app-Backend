@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import { app } from "../../src/app";
 
@@ -43,6 +43,20 @@ describe("health endpoints", () => {
       .set("Access-Control-Request-Method", "POST");
 
     expect(response.status).toBe(403);
+  });
+
+  it("accepts forwarded client IP headers from the hosting proxy", async () => {
+    const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const response = await request(app)
+        .get("/api/v1/products?page=0")
+        .set("X-Forwarded-For", "203.0.113.10");
+
+      expect(response.status).toBe(400);
+      expect(consoleError).not.toHaveBeenCalled();
+    } finally {
+      consoleError.mockRestore();
+    }
   });
 
   it("rejects invalid public query values before database access", async () => {
