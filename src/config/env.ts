@@ -1,11 +1,20 @@
 import "dotenv/config";
 import { z } from "zod";
 
+const isRailwayDeployment = Boolean(
+  process.env.RAILWAY_SERVICE_NAME ||
+  process.env.RAILWAY_PROJECT_ID ||
+  process.env.RAILWAY_DEPLOYMENT_ID,
+);
+
 const schema = z.object({
-  NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+  NODE_ENV: z.enum(["development", "test", "production"]).default(isRailwayDeployment ? "production" : "development"),
   PORT: z.coerce.number().int().min(1).max(65535).default(5000),
   API_PREFIX: z.string().regex(/^\/[a-zA-Z0-9]+(?:[\/_-][a-zA-Z0-9]+)*$/).default("/api/v1"),
-  DATABASE_URL: z.string().min(1).default("postgresql://postgres:password@localhost:5432/super_delivery"),
+  DATABASE_URL: z.string().trim().url().refine((value) => {
+    const protocol = new URL(value).protocol;
+    return protocol === "postgresql:" || protocol === "postgres:";
+  }, "DATABASE_URL must be a PostgreSQL connection URL."),
   REDIS_URL: z.string().optional(),
   JWT_ACCESS_SECRET: z.string().optional(),
   JWT_REFRESH_SECRET: z.string().optional(),
@@ -27,19 +36,24 @@ if (!parsed.success) {
 }
 
 const values = parsed.data;
-if (values.NODE_ENV === "production" && !process.env.DATABASE_URL?.trim()) {
-  throw new Error("DATABASE_URL must be configured in production.");
-}
-if (values.NODE_ENV === "production" && values.DEMO_MODE) {
+const isProduction = isRailwayDeployment || values.NODE_ENV === "production";
+
+if (isProduction && values.DEMO_MODE) {
   throw new Error("DEMO_MODE must be false in production.");
 }
-if (values.NODE_ENV === "production" && !values.CORS_ORIGINS?.trim()) {
+if (isProduction && values.DEMO_LOGIN_ENABLED) {
+  throw new Error("DEMO_LOGIN_ENABLED must be false in production.");
+}
+if (isProduction && !values.CORS_ORIGINS?.trim()) {
   throw new Error("CORS_ORIGINS must be configured in production.");
+}
+if (isProduction && ["localhost", "127.0.0.1", "::1", "[::1]"].includes(new URL(values.DATABASE_URL).hostname)) {
+  throw new Error("DATABASE_URL must use a reachable production database, not localhost.");
 }
 const developmentSecret = "local-development-only-change-this-secret-32chars";
 
 if (
-  values.NODE_ENV === "production" &&
+  isProduction &&
   (!values.JWT_ACCESS_SECRET || values.JWT_ACCESS_SECRET.length < 32 ||
     !values.JWT_REFRESH_SECRET || values.JWT_REFRESH_SECRET.length < 32)
 ) {
@@ -48,6 +62,7 @@ if (
 
 export const env = {
   ...values,
+  NODE_ENV: isProduction ? "production" as const : values.NODE_ENV,
   CORS_ORIGINS: values.CORS_ORIGINS ?? "http://localhost:8081",
   JWT_ACCESS_SECRET: values.JWT_ACCESS_SECRET ?? developmentSecret,
   JWT_REFRESH_SECRET: values.JWT_REFRESH_SECRET ?? `${developmentSecret}-refresh`,

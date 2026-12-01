@@ -101,11 +101,17 @@ npm test
 ## Production deployment
 
 Set these variables in the hosting platform. Do not upload a `.env` file containing production secrets.
+For Railway, set the service root directory to `/backend` and configure:
+
+- Build command: `npm run db:generate && npm run build`
+- Pre-deploy command: `npm run db:deploy`
+- Start command: `npm start`
+- Health check path: `/health/ready` (allow up to 300 seconds)
+- Restart policy: `On Failure`
 
 ```text
 NODE_ENV=production
-PORT=<hosting-platform-port>
-DATABASE_URL=<Neon-pooled-or-other-production-postgresql-url>
+DATABASE_URL=<Railway-Postgres-reference-or-managed-PostgreSQL-URL>
 REDIS_URL=<optional-managed-redis-url>
 JWT_ACCESS_SECRET=<random-secret-at-least-32-characters>
 JWT_REFRESH_SECRET=<different-random-secret-at-least-32-characters>
@@ -114,5 +120,5 @@ DEMO_MODE=false
 DEMO_LOGIN_ENABLED=false
 ```
 
-The backend deliberately rejects `DEMO_MODE=true` and demo login in production.
-After credentials are exposed, rotate them in Neon and Redis before redeployment.
+When using Railway Postgres, set `DATABASE_URL` to the Postgres service's private connection URL/reference (for example, `${{Postgres.DATABASE_URL}}` when the service is named `Postgres`). Never use `localhost` for a separately deployed API. Railway deployments are treated as production even if `NODE_ENV` is omitted; the service will refuse to start with a local database URL, demo mode, demo login, missing CORS origins, or weak JWT secrets. The backend deliberately rejects `DEMO_MODE=true` and demo login in production.
+If credentials are exposed, rotate them with their respective database, Redis, and token-secret providers before redeployment.
