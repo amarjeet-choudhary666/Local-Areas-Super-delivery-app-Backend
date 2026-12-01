@@ -97,3 +97,22 @@ npx prisma validate
 npm run build
 npm test
 ```
+
+## Production deployment
+
+Set these variables in the hosting platform. Do not upload a `.env` file containing production secrets.
+
+```text
+NODE_ENV=production
+PORT=<hosting-platform-port>
+DATABASE_URL=<Neon-pooled-or-other-production-postgresql-url>
+REDIS_URL=<optional-managed-redis-url>
+JWT_ACCESS_SECRET=<random-secret-at-least-32-characters>
+JWT_REFRESH_SECRET=<different-random-secret-at-least-32-characters>
+CORS_ORIGINS=https://<deployed-frontend-origin>
+DEMO_MODE=false
+DEMO_LOGIN_ENABLED=false
+```
+
+The backend deliberately rejects `DEMO_MODE=true` and demo login in production.
+After credentials are exposed, rotate them in Neon and Redis before redeployment.
